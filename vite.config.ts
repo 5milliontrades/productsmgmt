@@ -55,8 +55,8 @@ export default defineConfig(() => {
         },
         workbox: {
           maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
-          globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2,jpg}'],
-          globIgnores: ['**/version.json'],
+          globPatterns: ['**/*.{js,css,html,woff,woff2,jpg}'],
+          globIgnores: ['**/version.json', '**/assets/aistudio/**'],
           cleanupOutdatedCaches: true,
           clientsClaim: true,
           navigateFallbackDenylist: [/^\/api\//, /^\/version\.json$/],
@@ -131,13 +131,15 @@ export default defineConfig(() => {
           if (error) {
             return;
           }
-          const distDir = path.resolve(import.meta.dirname, 'dist');
-          const srcAssets = path.resolve(import.meta.dirname, 'src/assets');
+          const rootDir = process.cwd();
+          const distDir = path.resolve(rootDir, 'dist');
+          const srcAssets = path.resolve(rootDir, 'src/assets');
           const distAssets = path.resolve(distDir, 'src/assets');
           if (fs.existsSync(distDir) && fs.existsSync(srcAssets)) {
             fs.cpSync(srcAssets, distAssets, {recursive: true, force: true});
           }
           if (fs.existsSync(distDir)) {
+            fs.mkdirSync(distDir, {recursive: true});
             fs.writeFileSync(
               path.resolve(distDir, 'version.json'),
               JSON.stringify(
@@ -154,13 +156,16 @@ export default defineConfig(() => {
         },
       },
     ],
+    build: {
+      chunkSizeWarningLimit: 1500,
+    },
     optimizeDeps: {
       include: ['react', 'react-dom', 'react-dom/client', 'lucide-react'],
     },
     resolve: {
       dedupe: ['react', 'react-dom'],
       alias: {
-        '@': path.resolve(import.meta.dirname, '.'),
+        '@': path.resolve(process.cwd(), '.'),
       },
     },
     server: {
