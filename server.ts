@@ -54,6 +54,25 @@ async function startServer() {
   app.use(express.json({ limit: '15mb' }));
   app.use(express.urlencoded({ extended: true, limit: '15mb' }));
 
+  // Live build version endpoint for instant in-app PWA update detection
+  app.get('/api/v1/app-version', (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+    const versionFile = path.resolve(process.cwd(), 'dist', 'version.json');
+    if (fs.existsSync(versionFile)) {
+      try {
+        const parsed = JSON.parse(fs.readFileSync(versionFile, 'utf8'));
+        res.json(parsed);
+        return;
+      } catch {
+        // fall through to runtime fallback
+      }
+    }
+    res.json({
+      version: isProduction ? 'prod' : 'dev',
+      builtAt: new Date().toISOString(),
+    });
+  });
+
   // Mount versioned REST API routes
   app.use('/api/v1', publicRouter);
   app.use('/api/v1', mediaRouter);
@@ -109,10 +128,20 @@ async function startServer() {
     app.use(vite.middlewares);
   } else {
     const distDir = path.resolve(process.cwd(), 'dist');
-    app.use(express.static(distDir));
+    app.use(
+      express.static(distDir, {
+        setHeaders(res, filePath) {
+          const base = path.basename(filePath);
+          if (base === 'sw.js' || base === 'registerSW.js' || base === 'version.json' || base === 'index.html') {
+            res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+          }
+        },
+      }),
+    );
     app.get('*', (_req, res) => {
       const indexHtml = path.resolve(distDir, 'index.html');
       if (fs.existsSync(indexHtml)) {
+        res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
         res.sendFile(indexHtml);
       } else {
         res.status(404).send('Production build not found. Run npm run build.');

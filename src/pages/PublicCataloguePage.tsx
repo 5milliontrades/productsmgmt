@@ -740,6 +740,13 @@ export const PublicCataloguePage: React.FC = () => {
             <a href="/api/docs" target="_blank" rel="noreferrer" className="hover:text-[#18181B]">
               API Docs
             </a>
+            <button
+              type="button"
+              onClick={() => window.dispatchEvent(new CustomEvent('pietra:check-update'))}
+              className="hover:text-[#18181B]"
+            >
+              Check Updates
+            </button>
           </div>
         </div>
       </footer>

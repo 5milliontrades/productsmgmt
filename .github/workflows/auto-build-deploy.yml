@@ -1,0 +1,57 @@
+name: Auto Build & Deploy Pietra Atelier
+
+on:
+  push:
+    branches:
+      - main
+
+jobs:
+  build-and-verify:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Typecheck
+        run: npm run lint
+
+      - name: Run automated tests
+        run: npm test
+
+      - name: Build production PWA (stamps version.json & Service Worker)
+        run: npm run build
+        env:
+          GITHUB_SHA: ${{ github.sha }}
+
+      # Uncomment ONE deployment block below once you connect your preferred host:
+      #
+      # --- Option A: Deploy to Firebase Hosting ---
+      # - name: Deploy to Firebase Hosting
+      #   uses: FirebaseExtended/action-hosting-deploy@v0
+      #   with:
+      #     repoToken: ${{ secrets.GITHUB_TOKEN }}
+      #     firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+      #     channelId: live
+      #     projectId: persuasive-particle-xv85f
+      #
+      # --- Option B: Deploy full-stack Express + PWA to Google Cloud Run ---
+      # - name: Auth to Google Cloud
+      #   uses: google-github-actions/auth@v2
+      #   with:
+      #     credentials_json: ${{ secrets.GCP_SA_KEY }}
+      # - name: Deploy to Cloud Run
+      #   run: |
+      #     gcloud run deploy pietra-atelier \
+      #       --source . \
+      #       --region asia-southeast1 \
+      #       --allow-unauthenticated
