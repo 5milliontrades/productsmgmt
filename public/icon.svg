@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" rx="96" fill="#18181B"/>
+  <path d="M112 136 L256 88 L400 136 L400 376 L256 424 L112 376 Z" fill="none" stroke="#B08D57" stroke-width="14"/>
+  <path d="M256 88 L256 424 M112 200 C180 185, 220 245, 256 225 C295 205, 340 265, 400 245" fill="none" stroke="#E5E2DC" stroke-width="8" stroke-linecap="round"/>
+  <path d="M112 290 C175 310, 215 270, 256 295 C305 320, 350 280, 400 305" fill="none" stroke="#B08D57" stroke-width="6" stroke-linecap="round" opacity="0.85"/>
+  <text x="256" y="368" text-anchor="middle" font-family="Georgia, serif" font-size="72" font-weight="600" fill="#F8F7F4" letter-spacing="8">PA</text>
+</svg>

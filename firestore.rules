@@ -1,0 +1,683 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net: Default-deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // =========================================================================
+    // Global Hardened Primitives
+    // =========================================================================
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isBootstrapSuperAdmin() {
+      return isVerifiedUser() && request.auth.token.email == 'nsarraf69@gmail.com';
+    }
+
+    function userDocExists() {
+      return isSignedIn() && exists(/databases/$(database)/documents/users/$(request.auth.uid));
+    }
+
+    function userData() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+
+    function isActiveUser() {
+      return isBootstrapSuperAdmin() || (isVerifiedUser() && userDocExists() && userData().isActive == true);
+    }
+
+    function userRole() {
+      return isBootstrapSuperAdmin() ? 'SUPER_ADMIN' : (userDocExists() ? userData().role : 'NONE');
+    }
+
+    function hasPermission(perm) {
+      return isBootstrapSuperAdmin() || (isActiveUser() && (userRole() in ['SUPER_ADMIN', 'ADMIN'] || (userData().permissions is list && perm in userData().permissions)));
+    }
+
+    function isSuperAdmin() {
+      return isBootstrapSuperAdmin() || (isActiveUser() && userRole() == 'SUPER_ADMIN');
+    }
+
+    function isAdmin() {
+      return isSuperAdmin() || (isActiveUser() && userRole() == 'ADMIN');
+    }
+
+    function isApprover() {
+      return isAdmin() || hasPermission('products:approve');
+    }
+
+    function isProductCreator() {
+      return isAdmin() || (isActiveUser() && (userRole() == 'PRODUCT_MANAGER' || hasPermission('products:write')));
+    }
+
+    function isCategoryManager() {
+      return isAdmin() || (isActiveUser() && (userRole() == 'PRODUCT_MANAGER' || hasPermission('categories:manage')));
+    }
+
+    function isSalesManagerOrAdmin() {
+      return isAdmin() || (isActiveUser() && userRole() == 'SALES_MANAGER');
+    }
+
+    function isSalesTeam() {
+      return isAdmin() || (isActiveUser() && (userRole() in ['SALES_MANAGER', 'SALES_REP'] || hasPermission('presentations:manage')));
+    }
+
+    function isStaff() {
+      return isActiveUser() && userRole() in ['SUPER_ADMIN', 'ADMIN', 'PRODUCT_MANAGER', 'SALES_MANAGER', 'SALES_REP', 'VIEWER'];
+    }
+
+    function isInternalProductReader() {
+      return isAdmin() || (isActiveUser() && userRole() in ['PRODUCT_MANAGER', 'SALES_MANAGER', 'SALES_REP']);
+    }
+
+    function isCommercialViewer() {
+      return isAdmin() || (isActiveUser() && hasPermission('products:commercial'));
+    }
+
+    function isCommercialEditor() {
+      return isAdmin() || (isActiveUser() && (userRole() == 'PRODUCT_MANAGER' && hasPermission('products:commercial')));
+    }
+
+    // =========================================================================
+    // Validation Blueprints
+    // =========================================================================
+
+    function isValidUser(data) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'role', 'permissions', 'isActive', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'displayName', 'role', 'permissions', 'isActive', 'createdAt', 'updatedAt', 'lastLoginAt'])
+        && data.uid is string && data.uid.size() >= 1 && data.uid.size() <= 128 && data.uid.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 254
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120
+        && data.role in ['SUPER_ADMIN', 'ADMIN', 'PRODUCT_MANAGER', 'SALES_MANAGER', 'SALES_REP', 'VIEWER']
+        && data.permissions is list && data.permissions.size() <= 40
+        && (data.permissions.size() == 0 || data.permissions[0] is string)
+        && data.isActive is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp
+        && (!('lastLoginAt' in data) || data.lastLoginAt is timestamp);
+    }
+
+    function isValidCategory(data) {
+      return data.keys().hasAll(['id', 'name', 'slug', 'subcategories', 'sortOrder', 'isActive', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'name', 'slug', 'description', 'subcategories', 'sortOrder', 'isActive', 'createdAt', 'updatedAt'])
+        && isValidId(data.id)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 80
+        && data.slug is string && data.slug.size() >= 1 && data.slug.size() <= 100 && data.slug.matches('^[a-z0-9\\-]+$')
+        && (!('description' in data) || (data.description is string && data.description.size() <= 500))
+        && data.subcategories is list && data.subcategories.size() <= 30
+        && (data.subcategories.size() == 0 || data.subcategories[0] is string)
+        && data.sortOrder is number
+        && data.isActive is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidBrand(data) {
+      return data.keys().hasAll(['id', 'name', 'country', 'isActive', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'name', 'country', 'description', 'isActive', 'createdAt', 'updatedAt'])
+        && isValidId(data.id)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 100
+        && data.country is string && data.country.size() >= 1 && data.country.size() <= 80
+        && (!('description' in data) || (data.description is string && data.description.size() <= 500))
+        && data.isActive is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCountry(data) {
+      return data.keys().hasAll(['id', 'name', 'code', 'region', 'createdAt'])
+        && data.keys().hasOnly(['id', 'name', 'code', 'region', 'createdAt'])
+        && isValidId(data.id)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 80
+        && data.code is string && data.code.size() >= 2 && data.code.size() <= 4
+        && data.region is string && data.region.size() >= 1 && data.region.size() <= 80
+        && data.createdAt is timestamp;
+    }
+
+    function isValidProduct(data) {
+      return data.keys().hasAll([
+          'id', 'productCode', 'productName', 'slug', 'categoryId', 'categoryName',
+          'materialType', 'colour', 'surfaceFinish', 'originType', 'status',
+          'isPublic', 'isFeatured', 'images', 'mainImageUrl', 'createdBy', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'productCode', 'productName', 'alternativeName', 'slug', 'categoryId', 'categoryName',
+          'subcategory', 'brandId', 'brandName', 'manufacturer', 'materialType', 'description',
+          'colour', 'design', 'pattern', 'surfaceFinish', 'texture', 'thicknessMm', 'lengthMm',
+          'widthMm', 'weightKg', 'measurementUnit', 'grade', 'usage', 'technicalSpecs',
+          'originType', 'originDetails', 'status', 'isPublic', 'isFeatured', 'publicVisibleFields',
+          'images', 'mainImageUrl', 'createdBy', 'approvedBy', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.productCode is string && data.productCode.size() >= 2 && data.productCode.size() <= 40 && data.productCode.matches('^[A-Z0-9\\-_]+$')
+        && data.productName is string && data.productName.size() >= 2 && data.productName.size() <= 140
+        && (!('alternativeName' in data) || (data.alternativeName is string && data.alternativeName.size() <= 140))
+        && data.slug is string && data.slug.size() >= 2 && data.slug.size() <= 160 && data.slug.matches('^[a-z0-9\\-]+$')
+        && isValidId(data.categoryId)
+        && data.categoryName is string && data.categoryName.size() >= 1 && data.categoryName.size() <= 80
+        && (!('subcategory' in data) || (data.subcategory is string && data.subcategory.size() <= 80))
+        && (!('brandId' in data) || (data.brandId is string && data.brandId.size() <= 128))
+        && (!('brandName' in data) || (data.brandName is string && data.brandName.size() <= 100))
+        && (!('manufacturer' in data) || (data.manufacturer is string && data.manufacturer.size() <= 120))
+        && data.materialType in ['Marble', 'Granite', 'Travertine', 'Onyx', 'Quartzite', 'Limestone', 'Dolomite']
+        && (!('description' in data) || (data.description is string && data.description.size() <= 3000))
+        && data.colour is string && data.colour.size() >= 1 && data.colour.size() <= 80
+        && (!('design' in data) || (data.design is string && data.design.size() <= 100))
+        && (!('pattern' in data) || (data.pattern is string && data.pattern.size() <= 100))
+        && data.surfaceFinish is string && data.surfaceFinish.size() >= 1 && data.surfaceFinish.size() <= 80
+        && (!('texture' in data) || (data.texture is string && data.texture.size() <= 80))
+        && (!('thicknessMm' in data) || data.thicknessMm is number)
+        && (!('lengthMm' in data) || data.lengthMm is number)
+        && (!('widthMm' in data) || data.widthMm is number)
+        && (!('weightKg' in data) || data.weightKg is number)
+        && (!('measurementUnit' in data) || (data.measurementUnit is string && data.measurementUnit.size() <= 20))
+        && (!('grade' in data) || (data.grade is string && data.grade.size() <= 40))
+        && (!('usage' in data) || (data.usage is string && data.usage.size() <= 300))
+        && (!('technicalSpecs' in data) || data.technicalSpecs is map)
+        && data.originType in ['OWN_MANUFACTURED', 'IMPORTED', 'THIRD_PARTY']
+        && (!('originDetails' in data) || data.originDetails is map)
+        && data.status in ['DRAFT', 'PENDING_APPROVAL', 'PUBLISHED', 'INACTIVE', 'ARCHIVED']
+        && data.isPublic is bool
+        && data.isFeatured is bool
+        && (!('publicVisibleFields' in data) || (data.publicVisibleFields is list && data.publicVisibleFields.size() <= 30 && (data.publicVisibleFields.size() == 0 || data.publicVisibleFields[0] is string)))
+        && data.images is list && data.images.size() >= 1 && data.images.size() <= 10 && data.images[0] is map
+        && data.mainImageUrl is string && data.mainImageUrl.size() >= 1 && data.mainImageUrl.size() <= 500
+        && data.createdBy is string && data.createdBy.size() >= 1 && data.createdBy.size() <= 128
+        && (!('approvedBy' in data) || data.approvedBy == null || (data.approvedBy is string && data.approvedBy.size() <= 128))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCommercial(data) {
+      return data.keys().hasAll(['productId', 'purchasePrice', 'sellingPrice', 'currency', 'priceUnit', 'updatedBy', 'updatedAt'])
+        && data.keys().hasOnly([
+          'productId', 'purchasePrice', 'sellingPrice', 'currency', 'priceUnit',
+          'minOrderQuantity', 'stockQuantity', 'supplierName', 'supplierContact',
+          'supplierReference', 'internalRemarks', 'updatedBy', 'updatedAt'
+        ])
+        && isValidId(data.productId)
+        && data.purchasePrice is number && data.purchasePrice >= 0
+        && data.sellingPrice is number && data.sellingPrice >= 0
+        && data.currency is string && data.currency.size() >= 1 && data.currency.size() <= 8
+        && data.priceUnit is string && data.priceUnit.size() >= 1 && data.priceUnit.size() <= 24
+        && (!('minOrderQuantity' in data) || (data.minOrderQuantity is number && data.minOrderQuantity >= 0))
+        && (!('stockQuantity' in data) || (data.stockQuantity is number && data.stockQuantity >= 0))
+        && (!('supplierName' in data) || (data.supplierName is string && data.supplierName.size() <= 140))
+        && (!('supplierContact' in data) || (data.supplierContact is string && data.supplierContact.size() <= 200))
+        && (!('supplierReference' in data) || (data.supplierReference is string && data.supplierReference.size() <= 120))
+        && (!('internalRemarks' in data) || (data.internalRemarks is string && data.internalRemarks.size() <= 2000))
+        && data.updatedBy is string && data.updatedBy.size() >= 1 && data.updatedBy.size() <= 128
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPresentation(data) {
+      return data.keys().hasAll(['id', 'title', 'ownerId', 'productIds', 'isShared', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'title', 'customerName', 'customerCompany', 'notes', 'ownerId', 'productIds', 'isShared', 'shareToken', 'createdAt', 'updatedAt'])
+        && isValidId(data.id)
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 140
+        && (!('customerName' in data) || (data.customerName is string && data.customerName.size() <= 120))
+        && (!('customerCompany' in data) || (data.customerCompany is string && data.customerCompany.size() <= 140))
+        && (!('notes' in data) || (data.notes is string && data.notes.size() <= 2000))
+        && data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128
+        && data.productIds is list && data.productIds.size() <= 50 && (data.productIds.size() == 0 || data.productIds[0] is string)
+        && data.isShared is bool
+        && (!('shareToken' in data) || (data.shareToken is string && data.shareToken.size() <= 64))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCompanySetting(data) {
+      return data.keys().hasAll(['updatedBy', 'updatedAt'])
+        && data.keys().hasOnly([
+          'companyName', 'tagline', 'address', 'phone', 'email', 'website',
+          'maxImagesPerProduct', 'maxUploadSizeMb', 'publicDefaultFields',
+          'lockoutAttempts', 'scheduledBackupFrequency', 'updatedBy', 'updatedAt'
+        ])
+        && (!('companyName' in data) || (data.companyName is string && data.companyName.size() <= 140))
+        && (!('tagline' in data) || (data.tagline is string && data.tagline.size() <= 240))
+        && (!('address' in data) || (data.address is string && data.address.size() <= 400))
+        && (!('phone' in data) || (data.phone is string && data.phone.size() <= 60))
+        && (!('email' in data) || (data.email is string && data.email.size() <= 120))
+        && (!('website' in data) || (data.website is string && data.website.size() <= 200))
+        && (!('maxImagesPerProduct' in data) || (data.maxImagesPerProduct is number && data.maxImagesPerProduct >= 1 && data.maxImagesPerProduct <= 20))
+        && (!('maxUploadSizeMb' in data) || (data.maxUploadSizeMb is number && data.maxUploadSizeMb >= 1 && data.maxUploadSizeMb <= 25))
+        && (!('publicDefaultFields' in data) || (data.publicDefaultFields is list && data.publicDefaultFields.size() <= 30 && (data.publicDefaultFields.size() == 0 || data.publicDefaultFields[0] is string)))
+        && (!('lockoutAttempts' in data) || (data.lockoutAttempts is number && data.lockoutAttempts >= 3 && data.lockoutAttempts <= 20))
+        && (!('scheduledBackupFrequency' in data) || data.scheduledBackupFrequency in ['MANUAL', 'DAILY', 'WEEKLY'])
+        && data.updatedBy is string && data.updatedBy.size() >= 1 && data.updatedBy.size() <= 128
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAuditLog(data) {
+      return data.keys().hasAll(['id', 'actorUid', 'action', 'entityType', 'summary', 'createdAt'])
+        && data.keys().hasOnly(['id', 'actorUid', 'actorEmail', 'action', 'entityType', 'entityId', 'summary', 'createdAt'])
+        && data.id is string && data.id.size() >= 1 && data.id.size() <= 128
+        && data.actorUid is string && data.actorUid.size() >= 1 && data.actorUid.size() <= 128
+        && (!('actorEmail' in data) || (data.actorEmail is string && data.actorEmail.size() <= 254))
+        && data.action is string && data.action.size() >= 1 && data.action.size() <= 80
+        && data.entityType is string && data.entityType.size() >= 1 && data.entityType.size() <= 60
+        && (!('entityId' in data) || (data.entityId is string && data.entityId.size() <= 128))
+        && data.summary is string && data.summary.size() >= 1 && data.summary.size() <= 500
+        && data.createdAt is timestamp;
+    }
+
+    // =========================================================================
+    // Collection Rules
+    // =========================================================================
+
+    match /test/connection {
+      allow get: if true;
+    }
+
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(userId)
+        && isVerifiedUser()
+        && isValidUser(incoming())
+        && incoming().uid == userId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          (isOwner(userId) && ((isBootstrapSuperAdmin() && incoming().role == 'SUPER_ADMIN') || (!isBootstrapSuperAdmin() && incoming().role == 'VIEWER' && incoming().permissions.size() <= 2)))
+          || isAdmin()
+        );
+      allow update: if isValidId(userId)
+        && isVerifiedUser()
+        && isValidUser(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin()
+          || (
+            isOwner(userId)
+            && incoming().role == existing().role
+            && incoming().permissions == existing().permissions
+            && incoming().isActive == existing().isActive
+            && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'lastLoginAt', 'updatedAt'])
+          )
+        );
+      allow delete: if isValidId(userId) && isAdmin() && userId != request.auth.uid;
+
+      match /recently_viewed/{productId} {
+        allow get: if isOwner(userId) && isValidId(productId);
+        allow list: if isOwner(userId);
+        allow create, update: if isOwner(userId) && isVerifiedUser() && isValidId(productId)
+          && incoming().keys().hasAll(['productId', 'timestamp'])
+          && incoming().keys().hasOnly(['productId', 'timestamp'])
+          && incoming().productId == productId
+          && incoming().timestamp == request.time;
+        allow delete: if isOwner(userId) && isValidId(productId);
+      }
+
+      match /favorites/{productId} {
+        allow get: if isOwner(userId) && isValidId(productId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isVerifiedUser() && isValidId(productId)
+          && incoming().keys().hasAll(['productId', 'timestamp'])
+          && incoming().keys().hasOnly(['productId', 'timestamp'])
+          && incoming().productId == productId
+          && incoming().timestamp == request.time;
+        allow delete: if isOwner(userId) && isValidId(productId);
+      }
+    }
+
+    match /categories/{categoryId} {
+      allow get: if isValidId(categoryId) && (existing().isActive == true || isStaff());
+      allow list: if resource.data.isActive == true || isStaff();
+      allow create: if isValidId(categoryId) && isCategoryManager() && isValidCategory(incoming())
+        && incoming().id == categoryId && incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isValidId(categoryId) && isCategoryManager() && isValidCategory(incoming())
+        && incoming().id == existing().id && incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'slug', 'description', 'subcategories', 'sortOrder', 'isActive', 'updatedAt']);
+      allow delete: if isValidId(categoryId) && isAdmin();
+    }
+
+    match /brands/{brandId} {
+      allow get: if isValidId(brandId) && (existing().isActive == true || isStaff());
+      allow list: if resource.data.isActive == true || isStaff();
+      allow create: if isValidId(brandId) && isCategoryManager() && isValidBrand(incoming())
+        && incoming().id == brandId && incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isValidId(brandId) && isCategoryManager() && isValidBrand(incoming())
+        && incoming().id == existing().id && incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'country', 'description', 'isActive', 'updatedAt']);
+      allow delete: if isValidId(brandId) && isAdmin();
+    }
+
+    match /countries/{countryId} {
+      allow get: if isValidId(countryId);
+      allow list: if true;
+      allow create: if isValidId(countryId) && isCategoryManager() && isValidCountry(incoming())
+        && incoming().id == countryId && incoming().createdAt == request.time;
+      allow update: if isValidId(countryId) && isCategoryManager() && isValidCountry(incoming())
+        && incoming().id == existing().id && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'code', 'region']);
+      allow delete: if isValidId(countryId) && isAdmin();
+    }
+
+    match /products/{productId} {
+      allow get: if isValidId(productId) && (
+        (existing().status == 'PUBLISHED' && existing().isPublic == true)
+        || (existing().status == 'PUBLISHED' && isStaff())
+        || isInternalProductReader()
+      );
+      allow list: if (resource.data.status == 'PUBLISHED' && resource.data.isPublic == true)
+        || (resource.data.status == 'PUBLISHED' && isStaff())
+        || isInternalProductReader();
+      allow create: if isValidId(productId)
+        && isProductCreator()
+        && isValidProduct(incoming())
+        && incoming().id == productId
+        && incoming().createdBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (incoming().status in ['DRAFT', 'PENDING_APPROVAL'] || isApprover());
+      allow update: if isValidId(productId)
+        && isVerifiedUser()
+        && isValidProduct(incoming())
+        && incoming().id == existing().id
+        && incoming().createdBy == existing().createdBy
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isApprover()
+          || (
+            isProductCreator()
+            && existing().status != 'ARCHIVED'
+            && incoming().status in ['DRAFT', 'PENDING_APPROVAL']
+            && (!('approvedBy' in incoming()) || incoming().approvedBy == existing().approvedBy)
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'productCode', 'productName', 'alternativeName', 'slug', 'categoryId', 'categoryName',
+              'subcategory', 'brandId', 'brandName', 'manufacturer', 'materialType', 'description',
+              'colour', 'design', 'pattern', 'surfaceFinish', 'texture', 'thicknessMm', 'lengthMm',
+              'widthMm', 'weightKg', 'measurementUnit', 'grade', 'usage', 'technicalSpecs',
+              'originType', 'originDetails', 'status', 'isPublic', 'isFeatured', 'publicVisibleFields',
+              'images', 'mainImageUrl', 'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isValidId(productId) && isAdmin();
+    }
+
+    match /product_commercial/{productId} {
+      allow get: if isValidId(productId) && isCommercialViewer();
+      allow list: if isCommercialViewer();
+      allow create: if isValidId(productId)
+        && isCommercialEditor()
+        && isValidCommercial(incoming())
+        && incoming().productId == productId
+        && incoming().updatedBy == request.auth.uid
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/products/$(productId));
+      allow update: if isValidId(productId)
+        && isCommercialEditor()
+        && isValidCommercial(incoming())
+        && incoming().productId == existing().productId
+        && incoming().updatedBy == request.auth.uid
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'purchasePrice', 'sellingPrice', 'currency', 'priceUnit', 'minOrderQuantity',
+          'stockQuantity', 'supplierName', 'supplierContact', 'supplierReference',
+          'internalRemarks', 'updatedBy', 'updatedAt'
+        ]);
+      allow delete: if isValidId(productId) && isAdmin();
+    }
+
+    match /presentations/{presentationId} {
+      allow get: if isValidId(presentationId) && (existing().isShared == true || (isSalesTeam() && (existing().ownerId == request.auth.uid || isSalesManagerOrAdmin())));
+      allow list: if isSalesTeam() && (resource.data.ownerId == request.auth.uid || isSalesManagerOrAdmin());
+      allow create: if isValidId(presentationId)
+        && isSalesTeam()
+        && isValidPresentation(incoming())
+        && incoming().id == presentationId
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(presentationId)
+        && isSalesTeam()
+        && isValidPresentation(incoming())
+        && incoming().id == existing().id
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (existing().ownerId == request.auth.uid || isAdmin())
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'customerName', 'customerCompany', 'notes', 'productIds', 'isShared', 'shareToken', 'updatedAt'
+        ]);
+      allow delete: if isValidId(presentationId) && isSalesTeam() && (existing().ownerId == request.auth.uid || isAdmin());
+    }
+
+    match /company_settings/{settingId} {
+      allow get: if isValidId(settingId) && (settingId == 'public' || isAdmin());
+      allow list: if isAdmin();
+      allow create, update: if isValidId(settingId)
+        && settingId in ['public', 'security']
+        && isSuperAdmin()
+        && isValidCompanySetting(incoming())
+        && incoming().updatedBy == request.auth.uid
+        && incoming().updatedAt == request.time;
+    }
+
+    match /activity_logs/{logId} {
+      allow get, list: if isSalesManagerOrAdmin();
+      allow create: if isValidId(logId) && isStaff() && isValidAuditLog(incoming())
+        && incoming().id == logId && incoming().actorUid == request.auth.uid && incoming().createdAt == request.time;
+    }
+
+    match /export_logs/{logId} {
+      allow get, list: if isSalesManagerOrAdmin();
+      allow create: if isValidId(logId) && isStaff() && isValidAuditLog(incoming())
+        && incoming().id == logId && incoming().actorUid == request.auth.uid && incoming().createdAt == request.time;
+    }
+
+    match /backup_logs/{logId} {
+      allow get, list: if isAdmin();
+      allow create: if isValidId(logId) && isAdmin() && isValidAuditLog(incoming())
+        && incoming().id == logId && incoming().actorUid == request.auth.uid && incoming().createdAt == request.time;
+    }
+
+    match /sync_logs/{logId} {
+      allow get: if isValidId(logId) && isSignedIn() && (existing().actorUid == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.actorUid == request.auth.uid || isAdmin());
+      allow create: if isValidId(logId) && isVerifiedUser() && isValidAuditLog(incoming())
+        && incoming().id == logId && incoming().actorUid == request.auth.uid && incoming().createdAt == request.time;
+    }
+
+    // =========================================================================
+    // ERP, CRM, VAT Quotes, Inventory Lots, Samples, Reports & Search Aliases
+    // =========================================================================
+
+    match /customers/{customerId} {
+      allow get, list: if isSalesTeam() || isAdmin();
+      allow create: if isValidId(customerId) && isSalesTeam()
+        && incoming().id == customerId
+        && incoming().ownerId == request.auth.uid
+        && incoming().name is string && incoming().name.size() >= 1 && incoming().name.size() <= 120
+        && incoming().phone is string && incoming().phone.size() >= 4 && incoming().phone.size() <= 40
+        && incoming().city is string && incoming().city.size() >= 1 && incoming().city.size() <= 80
+        && incoming().customerType in ['HOMEOWNER', 'ARCHITECT', 'CONTRACTOR', 'DEALER', 'BUILDER']
+        && incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isValidId(customerId) && isSalesTeam()
+        && (existing().ownerId == request.auth.uid || isSalesManagerOrAdmin())
+        && incoming().id == existing().id
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(customerId) && isAdmin();
+    }
+
+    match /leads/{leadId} {
+      allow get: if isValidId(leadId) && (isSalesManagerOrAdmin() || (isSalesTeam() && existing().ownerId == request.auth.uid));
+      allow list: if isSalesManagerOrAdmin() || (isSalesTeam() && resource.data.ownerId == request.auth.uid);
+      allow create: if isValidId(leadId)
+        && incoming().id == leadId
+        && incoming().customerName is string && incoming().customerName.size() >= 1 && incoming().customerName.size() <= 120
+        && incoming().phone is string && incoming().phone.size() >= 4 && incoming().phone.size() <= 40
+        && incoming().interestedProductIds is list && incoming().interestedProductIds.size() <= 20
+        && incoming().createdAt == request.time && incoming().updatedAt == request.time
+        && (
+          (isSalesTeam() && incoming().stage in ['NEW', 'CONTACTED', 'SHOWROOM_VISIT', 'QUOTE_SENT', 'NEGOTIATION', 'WON', 'LOST'])
+          || (incoming().stage == 'NEW' && incoming().source == 'WEBSITE' && incoming().ownerId == 'public_inquiry')
+        );
+      allow update: if isValidId(leadId) && isSalesTeam()
+        && (existing().ownerId == request.auth.uid || isSalesManagerOrAdmin())
+        && incoming().id == existing().id
+        && incoming().stage in ['NEW', 'CONTACTED', 'SHOWROOM_VISIT', 'QUOTE_SENT', 'NEGOTIATION', 'WON', 'LOST']
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(leadId) && isAdmin();
+    }
+
+    match /quotes/{quoteId} {
+      allow get: if isValidId(quoteId) && (
+        existing().isShared == true
+        || isSalesManagerOrAdmin()
+        || (isSalesTeam() && existing().ownerId == request.auth.uid)
+      );
+      allow list: if isSalesManagerOrAdmin() || (isSalesTeam() && resource.data.ownerId == request.auth.uid);
+      allow create: if isValidId(quoteId) && isSalesTeam()
+        && incoming().id == quoteId
+        && incoming().ownerId == request.auth.uid
+        && incoming().quoteNumber is string && incoming().quoteNumber.size() >= 2 && incoming().quoteNumber.size() <= 40
+        && incoming().customerName is string && incoming().customerName.size() >= 1 && incoming().customerName.size() <= 120
+        && incoming().lineItems is list && incoming().lineItems.size() <= 50
+        && incoming().grandTotalNpr is number && incoming().grandTotalNpr >= 0
+        && incoming().status in ['DRAFT', 'SENT', 'APPROVED', 'CONVERTED', 'EXPIRED', 'CANCELLED']
+        && incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isValidId(quoteId) && isSalesTeam()
+        && (existing().ownerId == request.auth.uid || isSalesManagerOrAdmin())
+        && incoming().id == existing().id
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(quoteId) && isSalesTeam() && (existing().ownerId == request.auth.uid || isAdmin());
+    }
+
+    match /follow_ups/{followUpId} {
+      allow get: if isValidId(followUpId) && (isSalesManagerOrAdmin() || (isSalesTeam() && existing().ownerId == request.auth.uid));
+      allow list: if isSalesManagerOrAdmin() || (isSalesTeam() && resource.data.ownerId == request.auth.uid);
+      allow create: if isValidId(followUpId) && isSalesTeam()
+        && incoming().id == followUpId
+        && incoming().ownerId == request.auth.uid
+        && incoming().title is string && incoming().title.size() >= 1 && incoming().title.size() <= 160
+        && incoming().entityType in ['LEAD', 'QUOTE', 'SAMPLE', 'CUSTOMER']
+        && incoming().priority in ['HIGH', 'MEDIUM', 'LOW']
+        && incoming().status in ['PENDING', 'COMPLETED', 'CANCELLED']
+        && incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isValidId(followUpId) && isSalesTeam()
+        && (existing().ownerId == request.auth.uid || isSalesManagerOrAdmin())
+        && incoming().id == existing().id
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(followUpId) && isSalesTeam() && (existing().ownerId == request.auth.uid || isAdmin());
+    }
+
+    match /inventory_lots/{lotId} {
+      allow get, list: if isStaff();
+      allow create: if isValidId(lotId) && isProductCreator()
+        && incoming().id == lotId
+        && incoming().lotCode is string && incoming().lotCode.size() >= 2 && incoming().lotCode.size() <= 60
+        && incoming().slabCount is number && incoming().slabCount >= 0
+        && incoming().totalSqft is number && incoming().totalSqft >= 0
+        && incoming().availableSqft is number && incoming().availableSqft >= 0
+        && incoming().status in ['AVAILABLE', 'RESERVED', 'DISPATCHED', 'SAMPLE_CUT', 'DAMAGED', 'ON_HOLD']
+        && incoming().updatedBy == request.auth.uid
+        && incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isValidId(lotId) && (isProductCreator() || isSalesManagerOrAdmin())
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedBy == request.auth.uid
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(lotId) && isAdmin();
+    }
+
+    match /stock_movements/{movementId} {
+      allow get, list: if isStaff();
+      allow create: if isValidId(movementId) && (isProductCreator() || isSalesManagerOrAdmin())
+        && incoming().id == movementId
+        && incoming().movementType in ['INTAKE', 'RESERVE', 'RELEASE', 'DISPATCH', 'TRANSFER', 'DAMAGE', 'ADJUSTMENT']
+        && incoming().reason is string && incoming().reason.size() >= 1 && incoming().reason.size() <= 400
+        && incoming().actorUid == request.auth.uid
+        && incoming().createdAt == request.time;
+    }
+
+    match /sample_dispatches/{dispatchId} {
+      allow get, list: if isStaff();
+      allow create: if isValidId(dispatchId) && (isSalesTeam() || isProductCreator())
+        && incoming().id == dispatchId
+        && incoming().ownerId == request.auth.uid
+        && incoming().sampleCode is string && incoming().sampleCode.size() >= 2 && incoming().sampleCode.size() <= 60
+        && incoming().status in ['OUT', 'RETURNED', 'KEPT', 'OVERDUE']
+        && incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isValidId(dispatchId) && (isSalesTeam() || isProductCreator())
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(dispatchId) && isAdmin();
+    }
+
+    match /report_schedules/{scheduleId} {
+      allow get, list: if isSalesManagerOrAdmin();
+      allow create: if isValidId(scheduleId) && isSalesManagerOrAdmin()
+        && incoming().id == scheduleId
+        && incoming().ownerId == request.auth.uid
+        && incoming().name is string && incoming().name.size() >= 1 && incoming().name.size() <= 140
+        && incoming().frequency in ['DAILY', 'WEEKLY', 'MONTHLY']
+        && incoming().format in ['PDF', 'EXCEL', 'CSV']
+        && incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isValidId(scheduleId) && isSalesManagerOrAdmin()
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(scheduleId) && isAdmin();
+    }
+
+    match /search_aliases/{aliasId} {
+      allow get, list: if true;
+      allow create, update: if isValidId(aliasId) && isCategoryManager()
+        && incoming().id == aliasId
+        && incoming().term is string && incoming().term.size() >= 1 && incoming().term.size() <= 80
+        && incoming().expandsTo is list && incoming().expandsTo.size() >= 1 && incoming().expandsTo.size() <= 20
+        && incoming().createdBy is string
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(aliasId) && isAdmin();
+    }
+
+    match /search_logs/{logId} {
+      allow get, list: if isSalesManagerOrAdmin();
+      allow create: if isValidId(logId)
+        && incoming().id == logId
+        && incoming().query is string && incoming().query.size() >= 1 && incoming().query.size() <= 100
+        && incoming().resultCount is number && incoming().resultCount >= 0
+        && incoming().createdAt == request.time;
+    }
+  }
+}

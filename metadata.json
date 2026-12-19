@@ -1,0 +1,6 @@
+{
+  "name": "Pietra Atelier — Marble & Stone Catalogue",
+  "description": "Centralized digital marble and natural stone product catalogue, sample management, seller showroom presentations, and offline PWA system.",
+  "requestFramePermissions": ["camera"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

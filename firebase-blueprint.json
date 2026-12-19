@@ -1,0 +1,464 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated user account, RBAC role, and granular permission matrix.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "format": "email", "maxLength": 254 },
+        "displayName": { "type": "string", "maxLength": 120 },
+        "role": { "type": "string", "enum": ["SUPER_ADMIN", "ADMIN", "PRODUCT_MANAGER", "SALES_MANAGER", "SALES_REP", "VIEWER"] },
+        "permissions": { "type": "array", "maxLength": 40 },
+        "isActive": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "lastLoginAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "displayName", "role", "permissions", "isActive", "createdAt", "updatedAt"]
+    },
+    "Category": {
+      "title": "Category",
+      "description": "Stone product category and subcategories.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "maxLength": 80 },
+        "slug": { "type": "string", "maxLength": 100, "pattern": "^[a-z0-9\\-]+$" },
+        "description": { "type": "string", "maxLength": 500 },
+        "subcategories": { "type": "array", "maxLength": 30 },
+        "sortOrder": { "type": "number" },
+        "isActive": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "name", "slug", "subcategories", "sortOrder", "isActive", "createdAt", "updatedAt"]
+    },
+    "Brand": {
+      "title": "Brand",
+      "description": "Marble & stone brand or quarry label.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "maxLength": 100 },
+        "country": { "type": "string", "maxLength": 80 },
+        "description": { "type": "string", "maxLength": 500 },
+        "isActive": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "name", "country", "isActive", "createdAt", "updatedAt"]
+    },
+    "Country": {
+      "title": "Country",
+      "description": "Origin country lookup reference.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "maxLength": 80 },
+        "code": { "type": "string", "maxLength": 4 },
+        "region": { "type": "string", "maxLength": 80 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "name", "code", "region", "createdAt"]
+    },
+    "Product": {
+      "title": "Product",
+      "description": "Centralized marble & stone product master record (non-confidential specs & imagery).",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "productCode": { "type": "string", "maxLength": 40, "pattern": "^[A-Z0-9\\-_]+$" },
+        "productName": { "type": "string", "maxLength": 140 },
+        "alternativeName": { "type": "string", "maxLength": 140 },
+        "slug": { "type": "string", "maxLength": 160, "pattern": "^[a-z0-9\\-]+$" },
+        "categoryId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "categoryName": { "type": "string", "maxLength": 80 },
+        "subcategory": { "type": "string", "maxLength": 80 },
+        "brandId": { "type": "string", "maxLength": 128 },
+        "brandName": { "type": "string", "maxLength": 100 },
+        "manufacturer": { "type": "string", "maxLength": 120 },
+        "materialType": { "type": "string", "enum": ["Marble", "Granite", "Travertine", "Onyx", "Quartzite", "Limestone", "Dolomite"] },
+        "description": { "type": "string", "maxLength": 3000 },
+        "colour": { "type": "string", "maxLength": 80 },
+        "design": { "type": "string", "maxLength": 100 },
+        "pattern": { "type": "string", "maxLength": 100 },
+        "surfaceFinish": { "type": "string", "maxLength": 80 },
+        "texture": { "type": "string", "maxLength": 80 },
+        "thicknessMm": { "type": "number" },
+        "lengthMm": { "type": "number" },
+        "widthMm": { "type": "number" },
+        "weightKg": { "type": "number" },
+        "measurementUnit": { "type": "string", "maxLength": 20 },
+        "grade": { "type": "string", "maxLength": 40 },
+        "usage": { "type": "string", "maxLength": 300 },
+        "technicalSpecs": { "type": "object" },
+        "originType": { "type": "string", "enum": ["OWN_MANUFACTURED", "IMPORTED", "THIRD_PARTY"] },
+        "originDetails": { "type": "object" },
+        "status": { "type": "string", "enum": ["DRAFT", "PENDING_APPROVAL", "PUBLISHED", "INACTIVE", "ARCHIVED"] },
+        "isPublic": { "type": "boolean" },
+        "isFeatured": { "type": "boolean" },
+        "publicVisibleFields": { "type": "array", "maxLength": 30 },
+        "images": { "type": "array", "maxLength": 10 },
+        "mainImageUrl": { "type": "string", "maxLength": 500 },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "approvedBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id", "productCode", "productName", "slug", "categoryId", "categoryName",
+        "materialType", "colour", "surfaceFinish", "originType", "status",
+        "isPublic", "isFeatured", "images", "mainImageUrl", "createdBy", "createdAt", "updatedAt"
+      ]
+    },
+    "ProductCommercial": {
+      "title": "ProductCommercial",
+      "description": "Restricted commercial pricing, stock, supplier info, and internal remarks.",
+      "type": "object",
+      "properties": {
+        "productId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "purchasePrice": { "type": "number" },
+        "sellingPrice": { "type": "number" },
+        "currency": { "type": "string", "maxLength": 8 },
+        "priceUnit": { "type": "string", "maxLength": 24 },
+        "minOrderQuantity": { "type": "number" },
+        "stockQuantity": { "type": "number" },
+        "supplierName": { "type": "string", "maxLength": 140 },
+        "supplierContact": { "type": "string", "maxLength": 200 },
+        "supplierReference": { "type": "string", "maxLength": 120 },
+        "internalRemarks": { "type": "string", "maxLength": 2000 },
+        "updatedBy": { "type": "string", "maxLength": 128 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["productId", "purchasePrice", "sellingPrice", "currency", "priceUnit", "updatedBy", "updatedAt"]
+    },
+    "Presentation": {
+      "title": "Presentation",
+      "description": "Curated customer presentation list created by sales representatives or managers.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "maxLength": 140 },
+        "customerName": { "type": "string", "maxLength": 120 },
+        "customerCompany": { "type": "string", "maxLength": 140 },
+        "notes": { "type": "string", "maxLength": 2000 },
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "productIds": { "type": "array", "maxLength": 50 },
+        "isShared": { "type": "boolean" },
+        "shareToken": { "type": "string", "maxLength": 64 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "title", "ownerId", "productIds", "isShared", "createdAt", "updatedAt"]
+    },
+    "UserProductInteraction": {
+      "title": "UserProductInteraction",
+      "description": "User-scoped recently viewed or favorite product reference.",
+      "type": "object",
+      "properties": {
+        "productId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "timestamp": { "type": "string", "format": "date-time" }
+      },
+      "required": ["productId", "timestamp"]
+    },
+    "CompanySetting": {
+      "title": "CompanySetting",
+      "description": "Public company profile or restricted security configuration.",
+      "type": "object",
+      "properties": {
+        "companyName": { "type": "string", "maxLength": 140 },
+        "tagline": { "type": "string", "maxLength": 240 },
+        "address": { "type": "string", "maxLength": 400 },
+        "phone": { "type": "string", "maxLength": 60 },
+        "email": { "type": "string", "maxLength": 120 },
+        "website": { "type": "string", "maxLength": 200 },
+        "maxImagesPerProduct": { "type": "number" },
+        "maxUploadSizeMb": { "type": "number" },
+        "publicDefaultFields": { "type": "array", "maxLength": 30 },
+        "lockoutAttempts": { "type": "number" },
+        "scheduledBackupFrequency": { "type": "string", "enum": ["MANUAL", "DAILY", "WEEKLY"] },
+        "updatedBy": { "type": "string", "maxLength": 128 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["updatedBy", "updatedAt"]
+    },
+    "AuditLog": {
+      "title": "AuditLog",
+      "description": "Immutable audit, export, backup, or sync log entry.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "actorUid": { "type": "string", "maxLength": 128 },
+        "actorEmail": { "type": "string", "maxLength": 254 },
+        "action": { "type": "string", "maxLength": 80 },
+        "entityType": { "type": "string", "maxLength": 60 },
+        "entityId": { "type": "string", "maxLength": 128 },
+        "summary": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "actorUid", "action", "entityType", "summary", "createdAt"]
+    },
+    "Customer": {
+      "title": "Customer",
+      "description": "Architect, contractor, builder, dealer, or homeowner account directory.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "name": { "type": "string", "maxLength": 120 },
+        "companyName": { "type": "string", "maxLength": 140 },
+        "customerType": { "type": "string", "enum": ["HOMEOWNER", "ARCHITECT", "CONTRACTOR", "DEALER", "BUILDER"] },
+        "phone": { "type": "string", "maxLength": 40 },
+        "email": { "type": "string", "maxLength": 254 },
+        "city": { "type": "string", "maxLength": 80 },
+        "district": { "type": "string", "maxLength": 80 },
+        "panVatNumber": { "type": "string", "maxLength": 40 },
+        "creditLimitNpr": { "type": "number" },
+        "notes": { "type": "string", "maxLength": 2000 },
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "name", "customerType", "phone", "city", "ownerId", "createdAt", "updatedAt"]
+    },
+    "Lead": {
+      "title": "Lead",
+      "description": "Sales CRM inquiry or showroom lead pipeline record.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "customerName": { "type": "string", "maxLength": 120 },
+        "customerCompany": { "type": "string", "maxLength": 140 },
+        "phone": { "type": "string", "maxLength": 40 },
+        "email": { "type": "string", "maxLength": 254 },
+        "city": { "type": "string", "maxLength": 80 },
+        "stage": { "type": "string", "enum": ["NEW", "CONTACTED", "SHOWROOM_VISIT", "QUOTE_SENT", "NEGOTIATION", "WON", "LOST"] },
+        "source": { "type": "string", "enum": ["WALK_IN", "ARCHITECT_REFERRAL", "SOCIAL_MEDIA", "WHATSAPP", "WEBSITE", "EXHIBITION"] },
+        "interestedProductIds": { "type": "array", "maxLength": 20 },
+        "estimatedAreaSqft": { "type": "number" },
+        "estimatedValueNpr": { "type": "number" },
+        "lostReason": { "type": "string", "maxLength": 200 },
+        "notes": { "type": "string", "maxLength": 2000 },
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "customerName", "phone", "stage", "source", "interestedProductIds", "ownerId", "createdAt", "updatedAt"]
+    },
+    "Quote": {
+      "title": "Quote",
+      "description": "Versioned NPR + 13% Nepal VAT proforma quotation and payment advance record.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "quoteNumber": { "type": "string", "maxLength": 40 },
+        "version": { "type": "number" },
+        "customerName": { "type": "string", "maxLength": 120 },
+        "customerPhone": { "type": "string", "maxLength": 40 },
+        "status": { "type": "string", "enum": ["DRAFT", "SENT", "APPROVED", "CONVERTED", "EXPIRED", "CANCELLED"] },
+        "lineItems": { "type": "array", "maxLength": 50 },
+        "serviceCharges": { "type": "array", "maxLength": 20 },
+        "grandTotalNpr": { "type": "number" },
+        "vatRatePercent": { "type": "number" },
+        "isShared": { "type": "boolean" },
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "quoteNumber", "version", "customerName", "customerPhone", "status", "lineItems", "grandTotalNpr", "isShared", "ownerId", "createdAt", "updatedAt"]
+    },
+    "FollowUp": {
+      "title": "FollowUp",
+      "description": "Owner-scoped CRM follow-up task and reminder.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "title": { "type": "string", "maxLength": 160 },
+        "entityType": { "type": "string", "enum": ["LEAD", "QUOTE", "SAMPLE", "CUSTOMER"] },
+        "entityId": { "type": "string", "maxLength": 128 },
+        "dueDate": { "type": "string", "maxLength": 40 },
+        "priority": { "type": "string", "enum": ["HIGH", "MEDIUM", "LOW"] },
+        "status": { "type": "string", "enum": ["PENDING", "COMPLETED", "CANCELLED"] },
+        "ownerId": { "type": "string", "maxLength": 128 }
+      },
+      "required": ["id", "title", "entityType", "entityId", "dueDate", "priority", "status", "ownerId", "createdAt", "updatedAt"]
+    },
+    "InventoryLot": {
+      "title": "InventoryLot",
+      "description": "Warehouse bundle/lot tracking with HS customs, landed cost, and reservation holds.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "lotCode": { "type": "string", "maxLength": 60 },
+        "productId": { "type": "string", "maxLength": 128 },
+        "warehouse": { "type": "string", "maxLength": 80 },
+        "binLocation": { "type": "string", "maxLength": 60 },
+        "slabCount": { "type": "number" },
+        "totalSqft": { "type": "number" },
+        "availableSqft": { "type": "number" },
+        "status": { "type": "string", "enum": ["AVAILABLE", "RESERVED", "DISPATCHED", "SAMPLE_CUT", "DAMAGED", "ON_HOLD"] }
+      },
+      "required": ["id", "lotCode", "productId", "warehouse", "slabCount", "totalSqft", "availableSqft", "status", "updatedBy", "createdAt", "updatedAt"]
+    },
+    "StockMovement": {
+      "title": "StockMovement",
+      "description": "Immutable stock movement, transfer, reservation, and damage wastage audit entry.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "lotId": { "type": "string", "maxLength": 128 },
+        "movementType": { "type": "string", "enum": ["INTAKE", "RESERVE", "RELEASE", "DISPATCH", "TRANSFER", "DAMAGE", "ADJUSTMENT"] },
+        "sqftDelta": { "type": "number" },
+        "slabDelta": { "type": "number" },
+        "reason": { "type": "string", "maxLength": 400 }
+      },
+      "required": ["id", "lotId", "movementType", "sqftDelta", "slabDelta", "reason", "actorUid", "createdAt"]
+    },
+    "SampleDispatch": {
+      "title": "SampleDispatch",
+      "description": "Physical sample box and swatch tracking lent to architects or buyers.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "sampleCode": { "type": "string", "maxLength": 60 },
+        "productId": { "type": "string", "maxLength": 128 },
+        "recipientName": { "type": "string", "maxLength": 120 },
+        "status": { "type": "string", "enum": ["OUT", "RETURNED", "KEPT", "OVERDUE"] }
+      },
+      "required": ["id", "sampleCode", "productId", "recipientName", "status", "ownerId", "createdAt", "updatedAt"]
+    },
+    "ReportSchedule": {
+      "title": "ReportSchedule",
+      "description": "Saved recurring BI report template and schedule metadata.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "name": { "type": "string", "maxLength": 140 },
+        "frequency": { "type": "string", "enum": ["DAILY", "WEEKLY", "MONTHLY"] },
+        "format": { "type": "string", "enum": ["PDF", "EXCEL", "CSV"] },
+        "isActive": { "type": "boolean" }
+      },
+      "required": ["id", "name", "reportType", "frequency", "format", "isActive", "nextDueAt", "ownerId", "createdAt", "updatedAt"]
+    },
+    "SearchAlias": {
+      "title": "SearchAlias",
+      "description": "Hinglish/Nepali synonym mappings for smart stone search.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "term": { "type": "string", "maxLength": 80 },
+        "expandsTo": { "type": "array", "maxLength": 20 }
+      },
+      "required": ["id", "term", "expandsTo", "createdBy", "updatedAt"]
+    },
+    "SearchLog": {
+      "title": "SearchLog",
+      "description": "Anonymous search term analytics for demand and zero-result tracking.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "query": { "type": "string", "maxLength": 100 },
+        "resultCount": { "type": "number" }
+      },
+      "required": ["id", "query", "resultCount", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "User accounts and granular RBAC permissions"
+    },
+    "/users/{userId}/recently_viewed/{productId}": {
+      "schema": { "$ref": "#/entities/UserProductInteraction" },
+      "description": "Seller recently viewed products"
+    },
+    "/users/{userId}/favorites/{productId}": {
+      "schema": { "$ref": "#/entities/UserProductInteraction" },
+      "description": "Seller saved favorite products"
+    },
+    "/categories/{categoryId}": {
+      "schema": { "$ref": "#/entities/Category" },
+      "description": "Product categories and subcategories"
+    },
+    "/brands/{brandId}": {
+      "schema": { "$ref": "#/entities/Brand" },
+      "description": "Stone brands and quarries"
+    },
+    "/countries/{countryId}": {
+      "schema": { "$ref": "#/entities/Country" },
+      "description": "Origin country lookup list"
+    },
+    "/products/{productId}": {
+      "schema": { "$ref": "#/entities/Product" },
+      "description": "Master marble & stone product specifications and sample images"
+    },
+    "/product_commercial/{productId}": {
+      "schema": { "$ref": "#/entities/ProductCommercial" },
+      "description": "Restricted commercial prices, stock, and supplier details"
+    },
+    "/presentations/{presentationId}": {
+      "schema": { "$ref": "#/entities/Presentation" },
+      "description": "Seller customer presentations and curated stone lists"
+    },
+    "/company_settings/{settingId}": {
+      "schema": { "$ref": "#/entities/CompanySetting" },
+      "description": "Company settings (public profile vs admin security)"
+    },
+    "/activity_logs/{logId}": {
+      "schema": { "$ref": "#/entities/AuditLog" },
+      "description": "Immutable activity and login audit trail"
+    },
+    "/export_logs/{logId}": {
+      "schema": { "$ref": "#/entities/AuditLog" },
+      "description": "Immutable PDF/Excel/CSV export history"
+    },
+    "/backup_logs/{logId}": {
+      "schema": { "$ref": "#/entities/AuditLog" },
+      "description": "Immutable backup and restore execution history"
+    },
+    "/sync_logs/{logId}": {
+      "schema": { "$ref": "#/entities/AuditLog" },
+      "description": "Offline-to-online device synchronization logs"
+    },
+    "/customers/{customerId}": {
+      "schema": { "$ref": "#/entities/Customer" },
+      "description": "Customer, architect, contractor, and dealer directory"
+    },
+    "/leads/{leadId}": {
+      "schema": { "$ref": "#/entities/Lead" },
+      "description": "Sales CRM inquiry and showroom lead pipeline"
+    },
+    "/quotes/{quoteId}": {
+      "schema": { "$ref": "#/entities/Quote" },
+      "description": "Versioned NPR + 13% VAT proforma quotations"
+    },
+    "/follow_ups/{followUpId}": {
+      "schema": { "$ref": "#/entities/FollowUp" },
+      "description": "Owner-scoped CRM follow-up reminders"
+    },
+    "/inventory_lots/{lotId}": {
+      "schema": { "$ref": "#/entities/InventoryLot" },
+      "description": "Warehouse bundle and slab lot tracking"
+    },
+    "/stock_movements/{movementId}": {
+      "schema": { "$ref": "#/entities/StockMovement" },
+      "description": "Immutable stock movement and wastage audit ledger"
+    },
+    "/sample_dispatches/{dispatchId}": {
+      "schema": { "$ref": "#/entities/SampleDispatch" },
+      "description": "Physical showroom sample box dispatch ledger"
+    },
+    "/report_schedules/{scheduleId}": {
+      "schema": { "$ref": "#/entities/ReportSchedule" },
+      "description": "Recurring BI report templates and schedule history"
+    },
+    "/search_aliases/{aliasId}": {
+      "schema": { "$ref": "#/entities/SearchAlias" },
+      "description": "Hinglish and local synonym search mappings"
+    },
+    "/search_logs/{logId}": {
+      "schema": { "$ref": "#/entities/SearchLog" },
+      "description": "Popular and zero-result search demand logs"
+    }
+  }
+}

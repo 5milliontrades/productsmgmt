@@ -1,0 +1,30 @@
+services:
+  pietra-app:
+    build: .
+    container_name: pietra-atelier-app
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      STORAGE_DIR: /app/storage
+      MAX_IMAGE_UPLOAD_MB: 10
+      MAX_IMAGES_PER_PRODUCT: 10
+      APP_URL: https://localhost
+    volumes:
+      - pietra_storage:/app/storage
+
+  caddy-proxy:
+    image: caddy:2-alpine
+    container_name: pietra-reverse-proxy
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    command: caddy reverse-proxy --from localhost --to pietra-app:3000
+    depends_on:
+      - pietra-app
+
+volumes:
+  pietra_storage:
